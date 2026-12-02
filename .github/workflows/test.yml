@@ -1,0 +1,42 @@
+name: Test
+
+# The required check `test` (ruleset "main (agents)").
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Typst
+        uses: typst-community/setup-typst@fbac17edf51dfb2f55acc53e0519c58fc4c9f597 # v5.3.3
+        with:
+          typst-version: 0.13.1
+
+      # The examples and the template import @preview/pc-letter:<version>; this
+      # makes that import resolve to this checkout.
+      - name: Make the package resolvable from this checkout
+        run: |
+          version=$(sed -n 's/^version *= *"\(.*\)"/\1/p' typst.toml)
+          mkdir -p "$RUNNER_TEMP/packages/preview/pc-letter" "$RUNNER_TEMP/out"
+          ln -s "$GITHUB_WORKSPACE" "$RUNNER_TEMP/packages/preview/pc-letter/$version"
+
+      - name: Compile the examples and the template
+        run: |
+          for f in examples/*.typ template/main.typ; do
+            echo "$f"
+            typst compile --package-path "$RUNNER_TEMP/packages" "$f" "$RUNNER_TEMP/out/$(basename "$(dirname "$f")")-$(basename "$f" .typ).pdf"
+          done
